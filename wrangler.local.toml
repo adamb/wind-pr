@@ -1,0 +1,17 @@
+name = "wind-pr-local"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+SPOT_NAME = "Las Picúas"
+SPOT_REGION = "Río Grande, PR"
+BEACH_NORMAL_DEG = "20"
+NOAA_STATION_ID = "9753216"
+NOAA_STATION_NAME = "Fajardo"
+RETENTION_DAYS = "30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wind-pr"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

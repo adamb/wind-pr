@@ -1,0 +1,16 @@
+node_modules/
+.wrangler/
+dist/
+coverage/
+
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+
+*.log
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store

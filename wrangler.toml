@@ -1,0 +1,26 @@
+name = "wind-pr"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+routes = [{ pattern = "wind.dev.pr", custom_domain = true }]
+
+[vars]
+SPOT_NAME = "Las Picúas"
+SPOT_REGION = "Río Grande, PR"
+# Compass bearing facing straight out to sea from Las Picúas (~NNE).
+BEACH_NORMAL_DEG = "20"
+# NOAA CO-OPS Fajardo station (closest northeast coast reference station).
+NOAA_STATION_ID = "9753216"
+NOAA_STATION_NAME = "Fajardo"
+RETENTION_DAYS = "30"
+
+# Daily cleanup of readings older than RETENTION_DAYS + proactive tide refresh.
+[triggers]
+crons = ["0 6 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wind-pr"
+# Replace with the real D1 database_id after running `wrangler d1 create wind-pr`.
+database_id = "ebaf89a8-6cf1-41e4-a210-ea85ea57c9f5"
+migrations_dir = "migrations"
