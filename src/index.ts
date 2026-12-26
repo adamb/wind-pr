@@ -8,7 +8,13 @@ import {
 } from "./db.js";
 import { getTideSummary } from "./tides.js";
 import type { Env, WeatherReading } from "./types.js";
-import { renderFaviconSvg, renderManifest, renderPageHtml } from "./ui.js";
+import {
+  renderFaviconSvg,
+  renderManifest,
+  renderPageHtml,
+  renderRobotsTxt,
+  renderSitemapXml,
+} from "./ui.js";
 import { sanitizeIngestReading } from "./wind.js";
 
 const MAX_INGEST_BATCH = 2000;
@@ -156,6 +162,35 @@ export default {
       return jsonResponse({ ok: false, error: "method_not_allowed" }, 405);
     }
 
+    if (pathname === "/robots.txt") {
+      const isWorkersDev = url.hostname.endsWith(".workers.dev");
+      const body = isWorkersDev
+        ? "User-agent: *\nDisallow: /\n"
+        : renderRobotsTxt("https://wind.dev.pr");
+      return new Response(request.method === "HEAD" ? null : body, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+        },
+      });
+    }
+
+    if (pathname === "/sitemap.xml") {
+      const latest = await env.DB.prepare(
+        "SELECT ts FROM readings ORDER BY ts DESC LIMIT 1"
+      ).first<{ ts: number }>();
+      const lastmod = latest ? new Date(latest.ts * 1000).toISOString() : undefined;
+      return new Response(
+        request.method === "HEAD" ? null : renderSitemapXml("https://wind.dev.pr", lastmod),
+        {
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=300",
+          },
+        }
+      );
+    }
+
     if (pathname === "/favicon.svg") {
       return new Response(renderFaviconSvg(), {
         headers: {
@@ -242,13 +277,15 @@ export default {
             ? "en"
             : null;
       const html = renderPageHtml(cfg.spotName, cfg.spotRegion, latest, initialLang);
-      return new Response(html, {
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "public, max-age=30, s-maxage=30",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
+      const headers: Record<string, string> = {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=30, s-maxage=30",
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (url.hostname.endsWith(".workers.dev")) {
+        headers["X-Robots-Tag"] = "noindex, nofollow";
+      }
+      return new Response(request.method === "HEAD" ? null : html, { headers });
     }
 
     return new Response("Not Found", { status: 404 });

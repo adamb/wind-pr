@@ -267,5 +267,23 @@ describe("worker HTTP endpoints", () => {
     );
     expect(esRes.status).toBe(200);
     expect(await esRes.text()).toContain('lang="es-PR"');
+
+    const robotsRes = await worker.fetch(
+      new Request("https://wind.dev.pr/robots.txt"),
+      makeEnv(db),
+      {} as ExecutionContext
+    );
+    expect(robotsRes.status).toBe(200);
+    expect(await robotsRes.text()).toContain("Sitemap: https://wind.dev.pr/sitemap.xml");
+
+    const sitemapRes = await worker.fetch(
+      new Request("https://wind.dev.pr/sitemap.xml"),
+      makeEnv(db),
+      {} as ExecutionContext
+    );
+    expect(sitemapRes.status).toBe(200);
+    const xml = await sitemapRes.text();
+    expect(xml).toContain("<loc>https://wind.dev.pr/</loc>");
+    expect(xml).toContain("<loc>https://wind.dev.pr/es</loc>");
   });
 });

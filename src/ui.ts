@@ -47,6 +47,36 @@ export function renderManifest(spotName: string): string {
   );
 }
 
+export function renderRobotsTxt(origin = "https://wind.dev.pr"): string {
+  return `User-agent: *\nAllow: /\nDisallow: /api/ingest\n\nSitemap: ${origin}/sitemap.xml\n`;
+}
+
+export function renderSitemapXml(
+  origin = "https://wind.dev.pr",
+  lastmodIso?: string
+): string {
+  const lastmod = lastmodIso ? `\n    <lastmod>${escapeHtml(lastmodIso)}</lastmod>` : "";
+  const alts =
+    `\n    <xhtml:link rel="alternate" hreflang="en" href="${origin}/"/>` +
+    `\n    <xhtml:link rel="alternate" hreflang="es" href="${origin}/es"/>` +
+    `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${origin}/"/>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>${origin}/</loc>${lastmod}
+    <changefreq>always</changefreq>
+    <priority>1.0</priority>${alts}
+  </url>
+  <url>
+    <loc>${origin}/es</loc>${lastmod}
+    <changefreq>always</changefreq>
+    <priority>1.0</priority>${alts}
+  </url>
+</urlset>
+`;
+}
+
 export function renderPageHtml(
   spotName: string,
   spotRegion: string,
@@ -55,7 +85,15 @@ export function renderPageHtml(
 ): string {
   const safeName = escapeHtml(spotName);
   const safeRegion = escapeHtml(spotRegion);
-  const htmlLang = initialLang === "es" ? "es-PR" : "en";
+  const isEs = initialLang === "es";
+  const htmlLang = isEs ? "es-PR" : "en";
+  const canonicalUrl = isEs ? "https://wind.dev.pr/es" : "https://wind.dev.pr/";
+  const pageTitle = isEs
+    ? `${safeName} Viento en Vivo · wind.dev.pr`
+    : `${safeName} Live Wind · wind.dev.pr`;
+  const pageDesc = isEs
+    ? `Viento en vivo, ráfagas, dirección, lluvia y mareas NOAA para ${safeName}, ${safeRegion}.`
+    : `Live wind speed, gusts, direction, rain, and NOAA tides for ${safeName}, ${safeRegion}.`;
   const bootstrapJson = JSON.stringify(initialLatest).replaceAll("<", "\\u003c");
   const initialLangJson = JSON.stringify(initialLang);
 
@@ -64,8 +102,18 @@ export function renderPageHtml(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>${safeName} Live Wind · wind.dev.pr</title>
-  <meta name="description" content="Live wind speed, gusts, direction, rain, and NOAA tides for ${safeName}, ${safeRegion}." />
+  <title>${pageTitle}</title>
+  <meta name="description" content="${pageDesc}" />
+  <link rel="canonical" href="${canonicalUrl}" />
+  <link rel="alternate" hreflang="en" href="https://wind.dev.pr/" />
+  <link rel="alternate" hreflang="es" href="https://wind.dev.pr/es" />
+  <link rel="alternate" hreflang="x-default" href="https://wind.dev.pr/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="wind.dev.pr" />
+  <meta property="og:title" content="${pageTitle}" />
+  <meta property="og:description" content="${pageDesc}" />
+  <meta property="og:url" content="${canonicalUrl}" />
+  <meta name="twitter:card" content="summary" />
   <meta name="theme-color" content="#0b1320" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
