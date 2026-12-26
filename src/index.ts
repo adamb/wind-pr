@@ -216,7 +216,14 @@ export default {
       return jsonResponse(series, 200, RANGE_CONFIG[range].cacheSec);
     }
 
-    if (pathname === "/" || pathname === "/index.html") {
+    if (
+      pathname === "/" ||
+      pathname === "/index.html" ||
+      pathname === "/es" ||
+      pathname === "/es/" ||
+      pathname === "/en" ||
+      pathname === "/en/"
+    ) {
       const tides = await getTideSummary(
         env.DB,
         cfg.noaaStationId,
@@ -228,7 +235,13 @@ export default {
         beachNormalDeg: cfg.beachNormalDeg,
         tides,
       });
-      const html = renderPageHtml(cfg.spotName, cfg.spotRegion, latest);
+      const initialLang =
+        pathname.startsWith("/es") || url.searchParams.get("lang") === "es"
+          ? "es"
+          : pathname.startsWith("/en") || url.searchParams.get("lang") === "en"
+            ? "en"
+            : null;
+      const html = renderPageHtml(cfg.spotName, cfg.spotRegion, latest, initialLang);
       return new Response(html, {
         headers: {
           "Content-Type": "text/html; charset=utf-8",

@@ -256,6 +256,16 @@ describe("worker HTTP endpoints", () => {
     expect(html).toContain("Las Picúas");
     expect(html).toContain("Adam Beguelin");
     expect(html).toContain("https://blog.beguelin.com");
+    expect(html).toContain("Español");
+    expect(html).toContain("English");
     expect(html).not.toContain("indoor_temp");
+
+    const esRes = await worker.fetch(
+      new Request("https://wind.dev.pr/es"),
+      makeEnv(db),
+      {} as ExecutionContext
+    );
+    expect(esRes.status).toBe(200);
+    expect(await esRes.text()).toContain('lang="es-PR"');
   });
 });

@@ -50,14 +50,17 @@ export function renderManifest(spotName: string): string {
 export function renderPageHtml(
   spotName: string,
   spotRegion: string,
-  initialLatest: LatestResponse | null
+  initialLatest: LatestResponse | null,
+  initialLang: "es" | "en" | null = null
 ): string {
   const safeName = escapeHtml(spotName);
   const safeRegion = escapeHtml(spotRegion);
+  const htmlLang = initialLang === "es" ? "es-PR" : "en";
   const bootstrapJson = JSON.stringify(initialLatest).replaceAll("<", "\\u003c");
+  const initialLangJson = JSON.stringify(initialLang);
 
   return `<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="${htmlLang}" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -176,6 +179,17 @@ export function renderPageHtml(
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-pill {
+      text-decoration: none;
+      color: var(--accent);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
     }
     .segmented {
       display: inline-flex;
@@ -188,9 +202,9 @@ export function renderPageHtml(
       border: 0;
       background: transparent;
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
-      padding: 5px 10px;
+      padding: 5px 9px;
       border-radius: 8px;
       cursor: pointer;
     }
@@ -456,7 +470,7 @@ export function renderPageHtml(
   <div class="wrap">
     <header>
       <div class="title-group">
-        <h1>${safeName} <span style="font-weight:500;color:var(--muted);font-size:0.95rem;">Live Wind</span></h1>
+        <h1>${safeName} <span id="hdrSub" style="font-weight:500;color:var(--muted);font-size:0.95rem;">Live Wind</span></h1>
         <div class="subtitle">
           <span id="liveDot" class="live-dot"></span>
           <span id="freshnessText">Loading…</span>
@@ -465,6 +479,11 @@ export function renderPageHtml(
         </div>
       </div>
       <div class="controls">
+        <a id="gridLink" class="nav-pill" href="https://grid.dev.pr">⚡ LUMA &amp; AAA</a>
+        <div class="segmented" role="group" aria-label="Language">
+          <button id="langEs" type="button" lang="es">Español</button>
+          <button id="langEn" class="active" type="button" lang="en">English</button>
+        </div>
         <div class="segmented" role="group" aria-label="Wind speed units">
           <button id="unitKt" class="active" type="button">kt</button>
           <button id="unitMph" type="button">mph</button>
@@ -480,25 +499,25 @@ export function renderPageHtml(
         <div id="pills" class="pills"></div>
         <div class="wind-numbers">
           <div class="big-stat">
-            <span class="big-label">Wind</span>
+            <span id="lblWind" class="big-label">Wind</span>
             <span class="big-val"><span id="valSpeed">--</span><span class="unit-tag" data-unit>kt</span></span>
           </div>
           <div class="big-stat">
-            <span class="big-label">Gust</span>
+            <span id="lblGust" class="big-label">Gust</span>
             <span class="big-val gust"><span id="valGust">--</span><span class="unit-tag" data-unit>kt</span></span>
           </div>
         </div>
         <div class="sub-stats">
           <div class="mini-stat">
-            <span class="k">30m Range</span>
+            <span id="lbl30m" class="k">30m Range</span>
             <span class="v" id="val30m">--</span>
           </div>
           <div class="mini-stat">
-            <span class="k">Max Today</span>
+            <span id="lblMaxToday" class="k">Max Today</span>
             <span class="v" id="valMaxToday">--</span>
           </div>
           <div class="mini-stat">
-            <span class="k">Rain Now</span>
+            <span id="lblRainNow" class="k">Rain Now</span>
             <span class="v" id="valRainNow">--</span>
           </div>
         </div>
@@ -514,11 +533,11 @@ export function renderPageHtml(
     <section class="card" aria-label="Wind history chart">
       <div class="section-head">
         <div>
-          <h2>Wind, Gusts &amp; Direction</h2>
+          <h2 id="hWindChart">Wind, Gusts &amp; Direction</h2>
           <div class="legend">
-            <span><i class="swatch" style="background:var(--accent)"></i>Sustained</span>
-            <span><i class="swatch" style="background:var(--gust)"></i>Gust</span>
-            <span>↑ Wind from</span>
+            <span><i class="swatch" style="background:var(--accent)"></i><span id="legSustained">Sustained</span></span>
+            <span><i class="swatch" style="background:var(--gust)"></i><span id="legGust">Gust</span></span>
+            <span id="legDir">↑ Wind from</span>
           </div>
         </div>
         <div class="segmented" id="rangeTabs" role="tablist" aria-label="History window">
@@ -537,10 +556,10 @@ export function renderPageHtml(
 
     <section class="card" aria-label="Rain and pressure chart">
       <div class="section-head">
-        <h2>Rain &amp; Barometric Pressure</h2>
+        <h2 id="hRainChart">Rain &amp; Barometric Pressure</h2>
         <div class="legend">
-          <span><i class="swatch" style="background:var(--rain)"></i>Rain rate (in/h)</span>
-          <span><i class="swatch" style="background:var(--pressure)"></i>Pressure (inHg)</span>
+          <span><i class="swatch" style="background:var(--rain)"></i><span id="legRain">Rain rate (in/h)</span></span>
+          <span><i class="swatch" style="background:var(--pressure)"></i><span id="legPress">Pressure (inHg)</span></span>
         </div>
       </div>
       <div class="chart-box">
@@ -560,15 +579,15 @@ export function renderPageHtml(
         </div>
         <div class="tide-meta">
           <div class="mini-stat">
-            <span class="k">Now</span>
+            <span id="lblTideNow" class="k">Now</span>
             <span class="v" id="tideNow">--</span>
           </div>
           <div class="mini-stat">
-            <span class="k">Next High</span>
+            <span id="lblTideHigh" class="k">Next High</span>
             <span class="v" id="tideHigh">--</span>
           </div>
           <div class="mini-stat">
-            <span class="k">Next Low</span>
+            <span id="lblTideLow" class="k">Next Low</span>
             <span class="v" id="tideLow">--</span>
           </div>
         </div>
@@ -576,26 +595,26 @@ export function renderPageHtml(
 
       <section class="card" aria-label="Outdoor conditions">
         <div class="section-head">
-          <h2>Conditions</h2>
+          <h2 id="hCond">Conditions</h2>
         </div>
         <div class="cond-grid">
           <div class="cond-tile">
-            <span class="k">Air Temp</span>
+            <span id="lblTemp" class="k">Air Temp</span>
             <span class="v" id="condTemp">--</span>
             <span class="s" id="condFeels">Feels --</span>
           </div>
           <div class="cond-tile">
-            <span class="k">Humidity</span>
+            <span id="lblHum" class="k">Humidity</span>
             <span class="v" id="condHum">--</span>
             <span class="s" id="condDew">Dew --</span>
           </div>
           <div class="cond-tile">
-            <span class="k">UV &amp; Sun</span>
+            <span id="lblUv" class="k">UV &amp; Sun</span>
             <span class="v" id="condUv">--</span>
             <span class="s" id="condSolar">-- W/m²</span>
           </div>
           <div class="cond-tile">
-            <span class="k">Rain &amp; Pressure</span>
+            <span id="lblRainPress" class="k">Rain &amp; Pressure</span>
             <span class="v" id="condRainToday">--</span>
             <span class="s" id="condPressure">-- inHg</span>
           </div>
@@ -604,19 +623,222 @@ export function renderPageHtml(
     </div>
 
     <footer>
-      ${safeName}, ${safeRegion} · Rooftop ultrasonic sensor · Updates every 60s · Tides via NOAA CO-OPS<br/>
-      No login required · Read-only API: <code>/api/latest</code> &amp; <code>/api/history?range=24h</code><br/>
-      &copy; 2026 Adam Beguelin · <a href="https://blog.beguelin.com" target="_blank" rel="noopener noreferrer">blog.beguelin.com</a>
+      <span id="footLine1">${safeName}, ${safeRegion} · Rooftop ultrasonic sensor · Updates every 60s · Tides via NOAA CO-OPS</span><br/>
+      <span id="footLine2">No login required · Read-only API:</span> <code>/api/latest</code> &amp; <code>/api/history?range=24h</code><br/>
+      &copy; 2026 Adam Beguelin · <a href="https://blog.beguelin.com" target="_blank" rel="noopener noreferrer">blog.beguelin.com</a> · <a id="footGridLink" href="https://grid.dev.pr">grid.dev.pr</a>
     </footer>
   </div>
 
   <script>
     const BOOTSTRAP = ${bootstrapJson};
+    const INITIAL_LANG = ${initialLangJson};
+    const SPOT_NAME = ${JSON.stringify(spotName)};
+    const SPOT_REGION = ${JSON.stringify(spotRegion)};
     const PR_TZ = "America/Puerto_Rico";
+
+    const I18N = {
+      en: {
+        locale: "en-US",
+        pageTitle: SPOT_NAME + " Live Wind · wind.dev.pr",
+        hdrSub: "Live Wind",
+        gridLink: "⚡ LUMA & AAA",
+        wind: "Wind",
+        gust: "Gust",
+        range30m: "30m Range",
+        maxToday: "Max Today",
+        rainNow: "Rain Now",
+        dry: "Dry",
+        rainingPill: "🌧 Rain Now",
+        windChart: "Wind, Gusts & Direction",
+        sustained: "Sustained",
+        dirLegend: "↑ Wind from",
+        rainChart: "Rain & Barometric Pressure",
+        rainRate: "Rain rate (in/h)",
+        pressure: "Pressure (inHg)",
+        tidesPrefix: "Tides · ",
+        rising: "↗ Rising",
+        falling: "↘ Falling",
+        now: "Now",
+        nextHigh: "Next High",
+        nextLow: "Next Low",
+        conditions: "Conditions",
+        airTemp: "Air Temp",
+        feelsLike: "Feels like ",
+        humidity: "Humidity",
+        dewpoint: "Dewpoint ",
+        uvSun: "UV & Sun",
+        rainPress: "Rain & Pressure",
+        today: " today",
+        ocean: "OCEAN",
+        land: "LAND",
+        avg10m: "10m avg: ",
+        amberDot: " (amber dot)",
+        noReadings: "No readings yet",
+        waiting: "Waiting for first sensor reading",
+        waitingBanner: "Station is online and waiting for the first Ecowitt reading to arrive.",
+        staleBanner: (m) => "Sensor data is " + m + " minutes old — check back shortly before driving over.",
+        updatedSec: (s) => "Updated " + s + "s ago",
+        updatedMin: (m) => "Updated " + m + "m ago",
+        updatedHr: (h, m) => "Updated " + h + "h " + m + "m ago",
+        noWindHist: "No wind history yet for this range",
+        noRainHist: "No rain / pressure history yet",
+        tipDir: "Dir: ",
+        tipRain: "Rain: ",
+        tipPress: "Pressure: ",
+        foot1: SPOT_NAME + ", " + SPOT_REGION + " · Rooftop ultrasonic sensor · Updates every 60s · Tides via NOAA CO-OPS",
+        foot2: "No login required · Read-only API:",
+        kite: {
+          calm: "Light / Calm",
+          foil: "Foil / Light Wind",
+          prime: "Prime Kite",
+          strong: "Strong Wind",
+          storm: "Storm / Nuking",
+          unknown: "No Data",
+        },
+        angle: {
+          onshore: "Onshore",
+          "side-onshore": "Side-Onshore",
+          "side-shore": "Side-Shore",
+          "side-offshore": "Side-Offshore",
+          offshore: "Offshore",
+          unknown: "Direction N/A",
+        },
+        gustiness: {
+          steady: "Steady",
+          moderate: "Moderately Gusty",
+          gusty: "Gusty / Punchy",
+        },
+      },
+      es: {
+        locale: "es-PR",
+        pageTitle: SPOT_NAME + " Viento en Vivo · wind.dev.pr",
+        hdrSub: "Viento en Vivo",
+        gridLink: "⚡ LUMA y AAA",
+        wind: "Viento",
+        gust: "Ráfaga",
+        range30m: "Rango 30m",
+        maxToday: "Máx Hoy",
+        rainNow: "Lluvia",
+        dry: "Seco",
+        rainingPill: "🌧 Lloviendo",
+        windChart: "Viento, Ráfagas y Dirección",
+        sustained: "Sostenido",
+        dirLegend: "↑ Dirección",
+        rainChart: "Lluvia y Presión Barométrica",
+        rainRate: "Tasa de lluvia (in/h)",
+        pressure: "Presión (inHg)",
+        tidesPrefix: "Mareas · ",
+        rising: "↗ Subiendo",
+        falling: "↘ Bajando",
+        now: "Ahora",
+        nextHigh: "Próxima Alta",
+        nextLow: "Próxima Baja",
+        conditions: "Condiciones",
+        airTemp: "Temperatura",
+        feelsLike: "Sensación ",
+        humidity: "Humedad",
+        dewpoint: "Rocío ",
+        uvSun: "UV y Sol",
+        rainPress: "Lluvia y Presión",
+        today: " hoy",
+        ocean: "OCÉANO",
+        land: "TIERRA",
+        avg10m: "Prom. 10m: ",
+        amberDot: " (punto ámbar)",
+        noReadings: "Sin lecturas aún",
+        waiting: "Esperando primera lectura del sensor",
+        waitingBanner: "La estación está en línea esperando la primera lectura del sensor.",
+        staleBanner: (m) => "Los datos tienen " + m + " minutos de atraso — verifica antes de salir hacia la playa.",
+        updatedSec: (s) => "Actualizado hace " + s + "s",
+        updatedMin: (m) => "Actualizado hace " + m + "m",
+        updatedHr: (h, m) => "Actualizado hace " + h + "h " + m + "m",
+        noWindHist: "Aún no hay historial de viento en este rango",
+        noRainHist: "Aún no hay historial de lluvia o presión",
+        tipDir: "Dir: ",
+        tipRain: "Lluvia: ",
+        tipPress: "Presión: ",
+        foot1: SPOT_NAME + ", " + SPOT_REGION + " · Sensor ultrasónico en techo · Actualiza cada 60s · Mareas vía NOAA CO-OPS",
+        foot2: "Sin registro · API de solo lectura:",
+        kite: {
+          calm: "Calma / Suave",
+          foil: "Foil / Brisa Suave",
+          prime: "Óptimo para Kite",
+          strong: "Viento Fuerte",
+          storm: "Tormenta / Muy Fuerte",
+          unknown: "Sin Datos",
+        },
+        angle: {
+          onshore: "Onshore (De mar)",
+          "side-onshore": "Side-Onshore",
+          "side-shore": "Side-Shore",
+          "side-offshore": "Side-Offshore",
+          offshore: "Offshore (De tierra)",
+          unknown: "Dirección N/D",
+        },
+        gustiness: {
+          steady: "Constante",
+          moderate: "Algo Racheado",
+          gusty: "Muy Racheado",
+        },
+      },
+    };
+
+    let lang = INITIAL_LANG || (localStorage.getItem("devpr_lang") === "es" ? "es" : "en");
     let unit = localStorage.getItem("wind_unit") === "mph" ? "mph" : "kt";
     let activeRange = "24h";
     let latestData = BOOTSTRAP;
     let historyData = null;
+
+    function tr() { return I18N[lang]; }
+
+    function applyStaticI18n() {
+      const t = tr();
+      document.documentElement.lang = lang === "es" ? "es-PR" : "en";
+      document.title = t.pageTitle;
+      document.getElementById("langEs").classList.toggle("active", lang === "es");
+      document.getElementById("langEn").classList.toggle("active", lang === "en");
+      document.getElementById("hdrSub").textContent = t.hdrSub;
+      document.getElementById("gridLink").textContent = t.gridLink;
+      document.getElementById("gridLink").href = lang === "es" ? "https://grid.dev.pr/es" : "https://grid.dev.pr";
+      document.getElementById("footGridLink").href = lang === "es" ? "https://grid.dev.pr/es" : "https://grid.dev.pr";
+      document.getElementById("lblWind").textContent = t.wind;
+      document.getElementById("lblGust").textContent = t.gust;
+      document.getElementById("lbl30m").textContent = t.range30m;
+      document.getElementById("lblMaxToday").textContent = t.maxToday;
+      document.getElementById("lblRainNow").textContent = t.rainNow;
+      document.getElementById("hWindChart").textContent = t.windChart;
+      document.getElementById("legSustained").textContent = t.sustained;
+      document.getElementById("legGust").textContent = t.gust;
+      document.getElementById("legDir").textContent = t.dirLegend;
+      document.getElementById("hRainChart").textContent = t.rainChart;
+      document.getElementById("legRain").textContent = t.rainRate;
+      document.getElementById("legPress").textContent = t.pressure;
+      document.getElementById("lblTideNow").textContent = t.now;
+      document.getElementById("lblTideHigh").textContent = t.nextHigh;
+      document.getElementById("lblTideLow").textContent = t.nextLow;
+      document.getElementById("hCond").textContent = t.conditions;
+      document.getElementById("lblTemp").textContent = t.airTemp;
+      document.getElementById("lblHum").textContent = t.humidity;
+      document.getElementById("lblUv").textContent = t.uvSun;
+      document.getElementById("lblRainPress").textContent = t.rainPress;
+      document.getElementById("footLine1").textContent = t.foot1;
+      document.getElementById("footLine2").textContent = t.foot2;
+    }
+
+    function setLang(next) {
+      lang = next === "es" ? "es" : "en";
+      localStorage.setItem("devpr_lang", lang);
+      try {
+        const targetPath = lang === "es" ? "/es" : "/";
+        if (window.location.pathname !== targetPath) {
+          history.replaceState(null, "", targetPath);
+        }
+      } catch {}
+      applyStaticI18n();
+      renderAll();
+    }
+    document.getElementById("langEs").addEventListener("click", () => setLang("es"));
+    document.getElementById("langEn").addEventListener("click", () => setLang("en"));
 
     function initTheme() {
       const saved = localStorage.getItem("wind_theme");
@@ -645,7 +867,6 @@ export function renderPageHtml(
     }
     document.getElementById("unitKt").addEventListener("click", () => setUnit("kt"));
     document.getElementById("unitMph").addEventListener("click", () => setUnit("mph"));
-    setUnit(unit);
 
     document.getElementById("rangeTabs").addEventListener("click", (ev) => {
       const btn = ev.target.closest("button[data-range]");
@@ -660,18 +881,20 @@ export function renderPageHtml(
     }
 
     function fmtAge(sec) {
-      if (sec === null || sec === undefined) return "No readings yet";
-      if (sec < 60) return "Updated " + Math.max(0, Math.round(sec)) + "s ago";
+      const t = tr();
+      if (sec === null || sec === undefined) return t.noReadings;
+      if (sec < 60) return t.updatedSec(Math.max(0, Math.round(sec)));
       const min = Math.floor(sec / 60);
-      if (min < 60) return "Updated " + min + "m ago";
+      if (min < 60) return t.updatedMin(min);
       const hr = Math.floor(min / 60);
-      return "Updated " + hr + "h " + (min % 60) + "m ago";
+      return t.updatedHr(hr, min % 60);
     }
 
     function fmtTime(ts, includeDate = false) {
       const d = new Date(ts * 1000);
+      const loc = tr().locale;
       if (includeDate) {
-        return d.toLocaleString("en-US", {
+        return d.toLocaleString(loc, {
           timeZone: PR_TZ,
           month: "short",
           day: "numeric",
@@ -679,7 +902,7 @@ export function renderPageHtml(
           minute: "2-digit",
         });
       }
-      return d.toLocaleTimeString("en-US", {
+      return d.toLocaleTimeString(loc, {
         timeZone: PR_TZ,
         hour: "numeric",
         minute: "2-digit",
@@ -691,10 +914,9 @@ export function renderPageHtml(
     }
 
     function renderCompass(dirDeg, avg10mDeg, beachNormalDeg) {
+      const t = tr();
       const svg = document.getElementById("compassSvg");
       const cx = 90, cy = 90, r = 68;
-      // Beach shoreline is perpendicular to beachNormalDeg.
-      // Sea half is centered on beachNormalDeg; land/sand half is opposite.
       const seaStart = (beachNormalDeg - 90 - 90) * Math.PI / 180;
       const seaEnd = (beachNormalDeg + 90 - 90) * Math.PI / 180;
       const x1 = cx + r * Math.cos(seaStart), y1 = cy + r * Math.sin(seaStart);
@@ -716,7 +938,6 @@ export function renderPageHtml(
           '</g>'
         : "";
 
-      // Arrow points from the wind source toward center (direction wind is blowing)
       const arrow = dirDeg !== null && dirDeg !== undefined
         ? '<g transform="rotate(' + dirDeg + ' ' + cx + ' ' + cy + ')">' +
           '<line x1="' + cx + '" y1="' + (cy - r + 14) + '" x2="' + cx + '" y2="' + (cy + 34) + '" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>' +
@@ -725,6 +946,7 @@ export function renderPageHtml(
           '</g>'
         : "";
 
+      const westLbl = lang === "es" ? "O" : "W";
       svg.innerHTML =
         '<path d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' A ' + r + ' ' + r + ' 0 0 1 ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' Z" fill="var(--sea)"/>' +
         '<path d="M ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' A ' + r + ' ' + r + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Z" fill="var(--sand)"/>' +
@@ -734,15 +956,16 @@ export function renderPageHtml(
         '<text x="90" y="14" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700">N</text>' +
         '<text x="169" y="94" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700">E</text>' +
         '<text x="90" y="175" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700">S</text>' +
-        '<text x="11" y="94" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700">W</text>' +
-        '<text x="90" y="42" text-anchor="middle" fill="var(--accent)" font-size="8.5" font-weight="700" opacity="0.85">OCEAN</text>' +
-        '<text x="90" y="146" text-anchor="middle" fill="var(--muted)" font-size="8.5" font-weight="700" opacity="0.75">LAND</text>' +
+        '<text x="11" y="94" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700">' + westLbl + '</text>' +
+        '<text x="90" y="42" text-anchor="middle" fill="var(--accent)" font-size="8.5" font-weight="700" opacity="0.85">' + t.ocean + '</text>' +
+        '<text x="90" y="146" text-anchor="middle" fill="var(--muted)" font-size="8.5" font-weight="700" opacity="0.75">' + t.land + '</text>' +
         avgMarker +
         arrow +
         '<circle cx="' + cx + '" cy="' + cy + '" r="3.5" fill="var(--text)"/>';
     }
 
     function renderLatest() {
+      const t = tr();
       const d = latestData;
       const banner = document.getElementById("statusBanner");
       const dot = document.getElementById("liveDot");
@@ -750,9 +973,9 @@ export function renderPageHtml(
 
       if (!d || !d.current) {
         dot.classList.add("stale");
-        fresh.textContent = "Waiting for first sensor reading";
+        fresh.textContent = t.waiting;
         banner.className = "banner info show";
-        banner.textContent = "Station is online and waiting for the first Ecowitt reading to arrive.";
+        banner.textContent = t.waitingBanner;
         renderCompass(null, null, d?.spot?.beach_normal_deg ?? 20);
         if (d?.tides) renderTides(d.tides);
         return;
@@ -765,7 +988,7 @@ export function renderPageHtml(
 
       if (isStale) {
         banner.className = "banner warn show";
-        banner.textContent = "Sensor data is " + Math.floor(ageSec / 60) + " minutes old — check back shortly before driving over.";
+        banner.textContent = t.staleBanner(Math.floor(ageSec / 60));
       } else {
         banner.className = "banner";
       }
@@ -790,24 +1013,23 @@ export function renderPageHtml(
 
       document.getElementById("valRainNow").textContent = c.rain_state
         ? fmtNum(c.rain_rate_in ?? 0, 2) + " in/h"
-        : "Dry";
+        : t.dry;
 
-      // Pills
       const pills = [];
       const k = d.assessment.kiteability;
-      pills.push('<span class="pill ' + k.tone + '">' + k.label + '</span>');
+      pills.push('<span class="pill ' + k.tone + '">' + (t.kite[k.code] || k.label) + '</span>');
       const r = d.assessment.riding_angle;
-      pills.push('<span class="pill ' + r.tone + '">' + r.label + '</span>');
+      pills.push('<span class="pill ' + r.tone + '">' + (t.angle[r.code] || r.label) + '</span>');
       const g = d.assessment.gustiness;
       if (g.code !== "unknown") {
         const spread = unit === "kt" ? g.spread_kt : g.spread_mph;
         const gTone = g.code === "steady" ? "good" : g.code === "moderate" ? "warn" : "danger";
-        pills.push('<span class="pill ' + gTone + '">' + g.label + " (+" + fmtNum(spread, 1) + " " + unit + ')</span>');
+        pills.push('<span class="pill ' + gTone + '">' + (t.gustiness[g.code] || g.label) + " (+" + fmtNum(spread, 1) + " " + unit + ')</span>');
       }
       if (c.rain_state) {
-        pills.push('<span class="pill danger">🌧 Rain Now</span>');
+        pills.push('<span class="pill danger">' + t.rainingPill + '</span>');
       } else {
-        pills.push('<span class="pill neutral">Dry</span>');
+        pills.push('<span class="pill neutral">' + t.dry + '</span>');
       }
       document.getElementById("pills").innerHTML = pills.join("");
 
@@ -816,17 +1038,16 @@ export function renderPageHtml(
         (c.wind_dir_cardinal ?? "--") + " " + (c.wind_dir_deg !== null ? c.wind_dir_deg + "°" : "");
       document.getElementById("dirSub").textContent =
         c.wind_dir_10m_deg !== null
-          ? "10m avg: " + (c.wind_dir_10m_cardinal ?? "") + " " + c.wind_dir_10m_deg + "° (amber dot)"
-          : "10m avg: --";
+          ? t.avg10m + (c.wind_dir_10m_cardinal ?? "") + " " + c.wind_dir_10m_deg + "°" + t.amberDot
+          : t.avg10m + "--";
 
-      // Conditions grid
       document.getElementById("condTemp").textContent = fmtNum(c.temp_f, 1) + "°F";
-      document.getElementById("condFeels").textContent = "Feels like " + fmtNum(c.feels_like_f, 1) + "°F";
+      document.getElementById("condFeels").textContent = t.feelsLike + fmtNum(c.feels_like_f, 1) + "°F";
       document.getElementById("condHum").textContent = fmtNum(c.humidity_pct, 0) + "%";
-      document.getElementById("condDew").textContent = "Dewpoint " + fmtNum(c.dewpoint_f, 1) + "°F";
+      document.getElementById("condDew").textContent = t.dewpoint + fmtNum(c.dewpoint_f, 1) + "°F";
       document.getElementById("condUv").textContent = "UV " + fmtNum(c.uv_index, 0);
       document.getElementById("condSolar").textContent = fmtNum(c.solar_wm2, 0) + " W/m²";
-      document.getElementById("condRainToday").textContent = fmtNum(c.rain_daily_in, 2) + '" today';
+      document.getElementById("condRainToday").textContent = fmtNum(c.rain_daily_in, 2) + '"' + t.today;
       let pTxt = fmtNum(c.pressure_inhg, 2) + " inHg";
       if (c.pressure_trend_3h_inhg !== null) {
         const sign = c.pressure_trend_3h_inhg > 0 ? "+" : "";
@@ -850,6 +1071,7 @@ export function renderPageHtml(
     }
 
     function renderWindChart() {
+      const t = tr();
       const canvas = document.getElementById("windChart");
       const { ctx, w, h } = setupCanvas(canvas, 260);
       const pts = historyData?.points ?? [];
@@ -857,7 +1079,7 @@ export function renderPageHtml(
         ctx.fillStyle = cssVar("--muted");
         ctx.font = "13px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("No wind history yet for this range", w / 2, h / 2);
+        ctx.fillText(t.noWindHist, w / 2, h / 2);
         return;
       }
 
@@ -878,7 +1100,6 @@ export function renderPageHtml(
       const xOf = (ts) => pad.left + ((ts - minTs) / Math.max(1, maxTs - minTs)) * cw;
       const yOf = (v) => pad.top + ch - (v / yMax) * ch;
 
-      // Grid + reference lines
       ctx.strokeStyle = cssVar("--grid");
       ctx.fillStyle = cssVar("--muted");
       ctx.font = "11px system-ui, sans-serif";
@@ -893,7 +1114,6 @@ export function renderPageHtml(
         ctx.fillText(String(v), pad.left - 6, y + 4);
       }
 
-      // Prime kite zone subtle highlight (14–24 kt or ~16–28 mph)
       const primeLo = unit === "kt" ? 14 : 16;
       const primeHi = Math.min(yMax, unit === "kt" ? 24 : 28);
       if (primeLo < yMax) {
@@ -901,7 +1121,6 @@ export function renderPageHtml(
         ctx.fillRect(pad.left, yOf(primeHi), cw, yOf(primeLo) - yOf(primeHi));
       }
 
-      // Gust band fill between sustained and gust
       ctx.beginPath();
       let started = false;
       for (const p of pts) {
@@ -920,7 +1139,6 @@ export function renderPageHtml(
       ctx.fillStyle = "rgba(245, 158, 11, 0.14)";
       ctx.fill();
 
-      // Gust line
       ctx.beginPath();
       started = false;
       for (const p of pts) {
@@ -935,7 +1153,6 @@ export function renderPageHtml(
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Sustained wind line
       ctx.beginPath();
       started = false;
       for (const p of pts) {
@@ -948,7 +1165,6 @@ export function renderPageHtml(
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      // Wind direction arrows strip across top
       const maxArrows = Math.max(8, Math.floor(cw / 34));
       const stride = Math.max(1, Math.ceil(pts.length / maxArrows));
       ctx.strokeStyle = cssVar("--muted");
@@ -974,7 +1190,6 @@ export function renderPageHtml(
         ctx.restore();
       }
 
-      // X-axis time labels
       ctx.fillStyle = cssVar("--muted");
       ctx.font = "11px system-ui, sans-serif";
       ctx.textAlign = "center";
@@ -985,8 +1200,8 @@ export function renderPageHtml(
         const x = xOf(ts);
         const d = new Date(ts * 1000);
         const lbl = showDate
-          ? d.toLocaleDateString("en-US", { timeZone: PR_TZ, weekday: "short", day: "numeric" })
-          : d.toLocaleTimeString("en-US", { timeZone: PR_TZ, hour: "numeric", minute: "2-digit" });
+          ? d.toLocaleDateString(t.locale, { timeZone: PR_TZ, weekday: "short", day: "numeric" })
+          : d.toLocaleTimeString(t.locale, { timeZone: PR_TZ, hour: "numeric", minute: "2-digit" });
         ctx.fillText(lbl, Math.min(w - 28, Math.max(pad.left + 16, x)), h - 8);
       }
 
@@ -994,6 +1209,7 @@ export function renderPageHtml(
     }
 
     function renderRainChart() {
+      const t = tr();
       const canvas = document.getElementById("rainChart");
       const { ctx, w, h } = setupCanvas(canvas, 165);
       const pts = historyData?.points ?? [];
@@ -1001,7 +1217,7 @@ export function renderPageHtml(
         ctx.fillStyle = cssVar("--muted");
         ctx.font = "13px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("No rain / pressure history yet", w / 2, h / 2);
+        ctx.fillText(t.noRainHist, w / 2, h / 2);
         return;
       }
 
@@ -1020,7 +1236,6 @@ export function renderPageHtml(
       const yRain = (v) => pad.top + ch - (v / maxRain) * ch;
       const yPress = (v) => pad.top + ch - ((v - pMin) / Math.max(0.05, pMax - pMin)) * ch;
 
-      // Grid lines
       ctx.strokeStyle = cssVar("--grid");
       ctx.font = "10.5px system-ui, sans-serif";
       for (let i = 0; i <= 3; i++) {
@@ -1039,7 +1254,6 @@ export function renderPageHtml(
         ctx.fillText((pMax - ((pMax - pMin) * i) / 3).toFixed(2), w - pad.right + 5, y + 3);
       }
 
-      // Rain bars
       const barW = Math.max(2, cw / Math.max(20, pts.length) - 1);
       ctx.fillStyle = cssVar("--rain");
       for (const p of pts) {
@@ -1050,7 +1264,6 @@ export function renderPageHtml(
         ctx.fillRect(x - barW / 2, y, barW, pad.top + ch - y);
       }
 
-      // Pressure line
       ctx.beginPath();
       let started = false;
       for (const p of pts) {
@@ -1066,14 +1279,15 @@ export function renderPageHtml(
     }
 
     function renderTides(tides) {
-      document.getElementById("tideTitle").textContent = "Tides · " + tides.station_name + " (NOAA)";
+      const t = tr();
+      document.getElementById("tideTitle").textContent = t.tidesPrefix + tides.station_name + " (NOAA)";
       const pill = document.getElementById("tideTrendPill");
       if (tides.trend === "rising") {
         pill.className = "pill good";
-        pill.textContent = "↗ Rising";
+        pill.textContent = t.rising;
       } else if (tides.trend === "falling") {
         pill.className = "pill warn";
-        pill.textContent = "↘ Falling";
+        pill.textContent = t.falling;
       } else {
         pill.className = "pill neutral";
         pill.textContent = "--";
@@ -1118,7 +1332,6 @@ export function renderPageHtml(
         return null;
       }
 
-      // Draw smooth curve
       const samples = 96;
       ctx.beginPath();
       let firstX = null, lastX = null;
@@ -1142,7 +1355,6 @@ export function renderPageHtml(
         ctx.fill();
       }
 
-      // High/Low labels
       ctx.font = "10.5px system-ui, sans-serif";
       ctx.textAlign = "center";
       for (const ev of events) {
@@ -1153,11 +1365,11 @@ export function renderPageHtml(
         ctx.arc(x, y, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = cssVar("--muted");
-        const lbl = ev.type + " " + ev.height_ft.toFixed(1) + "ft";
+        const typeLbl = lang === "es" ? (ev.type === "H" ? "A" : "B") : ev.type;
+        const lbl = typeLbl + " " + ev.height_ft.toFixed(1) + "ft";
         ctx.fillText(lbl, Math.min(w - 28, Math.max(pad.left + 20, x)), ev.type === "H" ? y - 8 : Math.min(pad.top + ch - 4, y + 13));
       }
 
-      // Now vertical marker
       const nowH = interpHeight(now);
       if (nowH !== null) {
         const nx = xOf(now), ny = yOf(nowH);
@@ -1174,7 +1386,6 @@ export function renderPageHtml(
         ctx.fill();
       }
 
-      // Time axis labels
       ctx.fillStyle = cssVar("--muted");
       ctx.textAlign = "center";
       for (let i = 0; i <= 4; i++) {
@@ -1212,17 +1423,19 @@ export function renderPageHtml(
     }
 
     bindTooltip("windChart", "windTip", (p) => {
+      const t = tr();
       const s = unit === "kt" ? p.wind_speed_kt : p.wind_speed_mph;
       const g = unit === "kt" ? p.wind_gust_kt : p.wind_gust_mph;
       return "<strong>" + fmtTime(p.ts, activeRange === "3d" || activeRange === "7d") + "</strong><br/>" +
-        "Wind: " + fmtNum(s, 1) + " " + unit + " · Gust: " + fmtNum(g, 1) + " " + unit + "<br/>" +
-        "Dir: " + (p.wind_dir_deg !== null ? p.wind_dir_deg + "°" : "--");
+        t.wind + ": " + fmtNum(s, 1) + " " + unit + " · " + t.gust + ": " + fmtNum(g, 1) + " " + unit + "<br/>" +
+        t.tipDir + (p.wind_dir_deg !== null ? p.wind_dir_deg + "°" : "--");
     });
 
     bindTooltip("rainChart", "rainTip", (p) => {
+      const t = tr();
       return "<strong>" + fmtTime(p.ts, activeRange === "3d" || activeRange === "7d") + "</strong><br/>" +
-        "Rain: " + fmtNum(p.rain_rate_in ?? 0, 2) + " in/h<br/>" +
-        "Pressure: " + fmtNum(p.pressure_inhg, 2) + " inHg";
+        t.tipRain + fmtNum(p.rain_rate_in ?? 0, 2) + " in/h<br/>" +
+        t.tipPress + fmtNum(p.pressure_inhg, 2) + " inHg";
     });
 
     function renderAll() {
@@ -1258,10 +1471,10 @@ export function renderPageHtml(
       if (latestData?.tides) renderTides(latestData.tides);
     });
 
-    renderLatest();
+    applyStaticI18n();
+    setUnit(unit);
     loadHistory(activeRange);
 
-    // Refresh every 60s when tab is visible
     setInterval(() => {
       if (document.visibilityState === "visible") {
         loadLatest();
