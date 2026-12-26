@@ -51,3 +51,8 @@ bun --bun ./node_modules/.bin/wrangler secret put INGEST_TOKEN
 # 4. Deploy Worker + custom domain wind.dev.pr
 bun --bun ./node_modules/.bin/wrangler deploy
 ```
+
+## License / Copyright
+
+© 2026 Adam Beguelin · [blog.beguelin.com](https://blog.beguelin.com)
+

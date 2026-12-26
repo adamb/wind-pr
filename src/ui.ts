@@ -441,7 +441,14 @@ export function renderPageHtml(
       text-align: center;
       font-size: 0.75rem;
       color: var(--muted);
-      line-height: 1.5;
+      line-height: 1.6;
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    footer a:hover {
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -598,7 +605,8 @@ export function renderPageHtml(
 
     <footer>
       ${safeName}, ${safeRegion} · Rooftop ultrasonic sensor · Updates every 60s · Tides via NOAA CO-OPS<br/>
-      No login required · Read-only API: <code>/api/latest</code> &amp; <code>/api/history?range=24h</code>
+      No login required · Read-only API: <code>/api/latest</code> &amp; <code>/api/history?range=24h</code><br/>
+      &copy; 2026 Adam Beguelin · <a href="https://blog.beguelin.com" target="_blank" rel="noopener noreferrer">blog.beguelin.com</a>
     </footer>
   </div>
 

@@ -254,6 +254,8 @@ describe("worker HTTP endpoints", () => {
     expect(pageRes.status).toBe(200);
     const html = await pageRes.text();
     expect(html).toContain("Las Picúas");
+    expect(html).toContain("Adam Beguelin");
+    expect(html).toContain("https://blog.beguelin.com");
     expect(html).not.toContain("indoor_temp");
   });
 });
