@@ -219,8 +219,9 @@ export async function getLatestSnapshot(
   const maxGust30mMph = max(gusts);
   const avgDir30m = circularMeanDeg(dirs);
 
-  // Prefer 10m average direction for riding-angle classification when present
-  const primaryDir = latest.wind_dir_10m_deg ?? latest.wind_dir_deg ?? avgDir30m;
+  // Classify riding angle from the live wind direction shown by the compass arrow
+  // so the badge always matches the arrow (falling back to 10m avg only if null).
+  const primaryDir = latest.wind_dir_deg ?? latest.wind_dir_10m_deg ?? avgDir30m;
 
   return {
     spot: {
