@@ -286,4 +286,40 @@ describe("worker HTTP endpoints", () => {
     expect(xml).toContain("<loc>https://wind.dev.pr/</loc>");
     expect(xml).toContain("<loc>https://wind.dev.pr/es</loc>");
   });
+
+  it("caches GET /api/history in caches.default and ignores cache-busting query strings", async () => {
+    const { db } = createMockD1();
+    const store = new Map<string, Response>();
+    const mockCache = {
+      async match(req: Request) {
+        const hit = store.get(req.url);
+        return hit ? hit.clone() : undefined;
+      },
+      async put(req: Request, res: Response) {
+        store.set(req.url, res.clone());
+      },
+      async delete(req: Request) {
+        return store.delete(req.url);
+      },
+    };
+    const origCaches = (globalThis as unknown as { caches?: unknown }).caches;
+    (globalThis as unknown as { caches: unknown }).caches = { default: mockCache };
+    try {
+      const r1 = await worker.fetch(
+        new Request("https://wind.dev.pr/api/history?range=7d"),
+        makeEnv(db),
+        {} as ExecutionContext
+      );
+      expect(r1.headers.get("X-Edge-Cache")).toBe("MISS");
+
+      const r2 = await worker.fetch(
+        new Request("https://wind.dev.pr/api/history?range=7d&bust=random123"),
+        makeEnv(db),
+        {} as ExecutionContext
+      );
+      expect(r2.headers.get("X-Edge-Cache")).toBe("HIT");
+    } finally {
+      (globalThis as unknown as { caches: unknown }).caches = origCaches;
+    }
+  });
 });

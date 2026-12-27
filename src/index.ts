@@ -19,6 +19,54 @@ import { sanitizeIngestReading } from "./wind.js";
 
 const MAX_INGEST_BATCH = 2000;
 
+function getDefaultCache(): Cache | null {
+  try {
+    const c = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+    return c ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Cache public GET responses in Cloudflare's edge Cache API using a canonical
+ * key (ignoring arbitrary query params so cache-busting DoS strings still hit).
+ */
+async function withEdgeCache(
+  request: Request,
+  ctx: ExecutionContext,
+  canonicalKeyUrl: string,
+  cacheable: boolean,
+  compute: () => Promise<Response>
+): Promise<Response> {
+  const cache = cacheable && request.method === "GET" ? getDefaultCache() : null;
+  const cacheKey = cache ? new Request(canonicalKeyUrl, { method: "GET" }) : null;
+
+  if (cache && cacheKey) {
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      const resp = new Response(hit.body, hit);
+      resp.headers.set("X-Edge-Cache", "HIT");
+      return resp;
+    }
+  }
+
+  const fresh = await compute();
+  if (cache && cacheKey && fresh.status === 200) {
+    const toStore = fresh.clone();
+    toStore.headers.set("X-Edge-Cache", "MISS");
+    const putPromise = cache.put(cacheKey, toStore);
+    if (typeof ctx?.waitUntil === "function") {
+      ctx.waitUntil(putPromise);
+    } else {
+      await putPromise;
+    }
+  }
+  const out = new Response(fresh.body, fresh);
+  if (cache) out.headers.set("X-Edge-Cache", "MISS");
+  return out;
+}
+
 function jsonResponse(
   data: unknown,
   status = 200,
@@ -134,7 +182,7 @@ export default {
   async fetch(
     request: Request,
     env: Env,
-    _ctx: ExecutionContext
+    ctx: ExecutionContext
   ): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
@@ -221,34 +269,61 @@ export default {
       });
     }
 
+    const isWorkersDev = url.hostname.endsWith(".workers.dev");
+    const cacheable = !isWorkersDev && request.method === "GET";
+
     if (pathname === "/api/tides") {
-      const tides = await getTideSummary(
-        env.DB,
-        cfg.noaaStationId,
-        cfg.noaaStationName
+      return withEdgeCache(
+        request,
+        ctx,
+        `${url.origin}/api/tides`,
+        cacheable,
+        async () => {
+          const tides = await getTideSummary(
+            env.DB,
+            cfg.noaaStationId,
+            cfg.noaaStationName
+          );
+          return jsonResponse(tides ?? { error: "tides_unavailable" }, tides ? 200 : 503, 300);
+        }
       );
-      return jsonResponse(tides ?? { error: "tides_unavailable" }, tides ? 200 : 503, 300);
     }
 
     if (pathname === "/api/latest") {
-      const tides = await getTideSummary(
-        env.DB,
-        cfg.noaaStationId,
-        cfg.noaaStationName
+      return withEdgeCache(
+        request,
+        ctx,
+        `${url.origin}/api/latest`,
+        cacheable,
+        async () => {
+          const tides = await getTideSummary(
+            env.DB,
+            cfg.noaaStationId,
+            cfg.noaaStationName
+          );
+          const snapshot = await getLatestSnapshot(env.DB, {
+            spotName: cfg.spotName,
+            spotRegion: cfg.spotRegion,
+            beachNormalDeg: cfg.beachNormalDeg,
+            tides,
+          });
+          return jsonResponse(snapshot, 200, 30);
+        }
       );
-      const snapshot = await getLatestSnapshot(env.DB, {
-        spotName: cfg.spotName,
-        spotRegion: cfg.spotRegion,
-        beachNormalDeg: cfg.beachNormalDeg,
-        tides,
-      });
-      return jsonResponse(snapshot, 200, 30);
     }
 
     if (pathname === "/api/history") {
       const range = parseHistoryRange(url.searchParams.get("range"));
-      const series = await getHistorySeries(env.DB, range);
-      return jsonResponse(series, 200, RANGE_CONFIG[range].cacheSec);
+      return withEdgeCache(
+        request,
+        ctx,
+        `${url.origin}/api/history?range=${range}`,
+        cacheable,
+        async () => {
+          const series = await getHistorySeries(env.DB, range);
+          return jsonResponse(series, 200, RANGE_CONFIG[range].cacheSec);
+        }
+      );
     }
 
     if (
@@ -259,33 +334,36 @@ export default {
       pathname === "/en" ||
       pathname === "/en/"
     ) {
-      const tides = await getTideSummary(
-        env.DB,
-        cfg.noaaStationId,
-        cfg.noaaStationName
-      );
-      const latest = await getLatestSnapshot(env.DB, {
-        spotName: cfg.spotName,
-        spotRegion: cfg.spotRegion,
-        beachNormalDeg: cfg.beachNormalDeg,
-        tides,
-      });
       const initialLang =
         pathname.startsWith("/es") || url.searchParams.get("lang") === "es"
           ? "es"
           : pathname.startsWith("/en") || url.searchParams.get("lang") === "en"
             ? "en"
             : null;
-      const html = renderPageHtml(cfg.spotName, cfg.spotRegion, latest, initialLang);
-      const headers: Record<string, string> = {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=30, s-maxage=30",
-        "X-Content-Type-Options": "nosniff",
-      };
-      if (url.hostname.endsWith(".workers.dev")) {
-        headers["X-Robots-Tag"] = "noindex, nofollow";
-      }
-      return new Response(request.method === "HEAD" ? null : html, { headers });
+      const cacheKey = `${url.origin}${initialLang === "es" ? "/es" : "/"}`;
+      return withEdgeCache(request, ctx, cacheKey, cacheable, async () => {
+        const tides = await getTideSummary(
+          env.DB,
+          cfg.noaaStationId,
+          cfg.noaaStationName
+        );
+        const latest = await getLatestSnapshot(env.DB, {
+          spotName: cfg.spotName,
+          spotRegion: cfg.spotRegion,
+          beachNormalDeg: cfg.beachNormalDeg,
+          tides,
+        });
+        const html = renderPageHtml(cfg.spotName, cfg.spotRegion, latest, initialLang);
+        const headers: Record<string, string> = {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=30, s-maxage=30",
+          "X-Content-Type-Options": "nosniff",
+        };
+        if (isWorkersDev) {
+          headers["X-Robots-Tag"] = "noindex, nofollow";
+        }
+        return new Response(request.method === "HEAD" ? null : html, { headers });
+      });
     }
 
     return new Response("Not Found", { status: 404 });
